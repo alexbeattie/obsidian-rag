@@ -10,6 +10,7 @@ Local RAG system for querying the OurselfDocs Obsidian vault. Fully offline — 
 | Vector DB | ChromaDB (persistent, on-disk) | Zero-config, no Postgres process needed. Persists to SQLite + hnswlib. |
 | LLM | `mistral-nemo:12b` via Ollama (default) | Good balance of quality and speed for RAG synthesis. Swap to `llama3.1:8b` for faster responses. |
 | Chunking | Heading-based (markdown `#`/`##`/`###`) | Preserves semantic coherence vs arbitrary fixed-size windows. |
+| MCP Server | FastMCP (stdio transport) | Exposes tools to Cursor/Claude Code for agent-driven vault queries. |
 
 ## Prerequisites
 
@@ -65,6 +66,34 @@ python query.py "how does the auth system work"
 | `/topk <n>` | Change number of retrieved chunks (default: 8) |
 | `/quit` | Exit |
 
+### MCP Server (for Cursor / Claude Code)
+
+Expose the vault as MCP tools so your coding agent can query your notes during development.
+
+```bash
+python mcp_server.py
+```
+
+To configure in Cursor, add to `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "obsidian-rag": {
+      "command": "/path/to/obsidian-rag/.venv/bin/python",
+      "args": ["/path/to/obsidian-rag/mcp_server.py"]
+    }
+  }
+}
+```
+
+**Available tools:**
+
+| Tool | What it does |
+|------|-------------|
+| `search_vault(query, top_k)` | Vector-only retrieval — returns matching chunks with similarity scores |
+| `ask_vault(question, top_k)` | Full RAG — retrieves context, sends to LLM, returns answer with `[SOURCE N]` citations |
+
 ## Architecture
 
 ```
@@ -104,6 +133,19 @@ python query.py "how does the auth system work"
 │       ▼                                          │
 │  LLM generation (mistral-nemo:12b, streaming)    │
 │  System prompt: cite sources, don't hallucinate  │
+└─────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────┐
+│                 mcp_server.py                    │
+│                                                  │
+│  Cursor / Claude Code / any MCP client           │
+│       │                                          │
+│       ▼                                          │
+│  search_vault(query) → vector retrieval          │
+│  ask_vault(question) → full RAG + LLM answer     │
+│       │                                          │
+│       ▼                                          │
+│  Reuses query.py internals over stdio transport  │
 └─────────────────────────────────────────────────┘
 ```
 
@@ -149,6 +191,6 @@ Query latency:  ~50ms embed + <5ms retrieval + LLM generation
 
 **Hybrid search (BM25 + vector):** ChromaDB supports `where` metadata filters. For exact-term queries (file codes like `06c`, specific error messages), combine keyword filtering with vector similarity.
 
-**MCP server:** Wrap `search()` and `ask()` as MCP tools so your coding agent or Claude Code can query the vault directly during development sessions.
+**MCP server:** ✓ Implemented — see `mcp_server.py`. Exposes `search_vault` and `ask_vault` as MCP tools for Cursor and Claude Code.
 
 **Swap to pgvector:** If you want to consolidate with your existing Postgres setup, replace ChromaDB calls with `pgvector` — the embedding and chunking layers are identical, only the storage/retrieval interface changes.

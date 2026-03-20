@@ -1,3 +1,4 @@
 chromadb>=1.5
 ollama>=0.6
 rich>=14.0
+mcp>=1.0
