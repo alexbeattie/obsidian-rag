@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+
+# ChromaDB local data
+chroma_db/
+
+# OS
+.DS_Store
+
+# Ruff
+.ruff_cache/
+
+# IDE
+.vscode/
+.idea/
+.cursor/
